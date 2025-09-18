@@ -1,0 +1,399 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 9: Friction Flashcards</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            margin: 0 0 10px 0;
+            font-size: 2.2em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            margin: 0;
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .flashcard {
+            width: 350px;
+            height: 220px;
+            perspective: 1000px;
+            margin-bottom: 25px;
+            cursor: pointer;
+        }
+        
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s;
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+        }
+        
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+        
+        .front, .back {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 25px;
+            box-sizing: border-box;
+            border-radius: 15px;
+            text-align: center;
+            font-size: 16px;
+            line-height: 1.5;
+        }
+        
+        .front {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            color: #333;
+            border: 3px solid #ff8c42;
+        }
+        
+        .back {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            color: #2c3e50;
+            transform: rotateY(180deg);
+            border: 3px solid #6c5ce7;
+        }
+        
+        .card-title {
+            font-weight: bold;
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: #2d3436;
+        }
+        
+        #card-counter {
+            font-size: 16px;
+            color: white;
+            margin-bottom: 15px;
+            background: rgba(255,255,255,0.2);
+            padding: 8px 15px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .navigation {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        button {
+            padding: 12px 24px;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+            border-radius: 25px;
+            background: rgba(255,255,255,0.9);
+            color: #2d3436;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        button:hover {
+            background: white;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .progress-bar {
+            width: 300px;
+            height: 6px;
+            background: rgba(255,255,255,0.3);
+            border-radius: 3px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00b894, #00cec9);
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔧 Chapter 9: Friction</h1>
+        <p>Types, Causes, Advantages & More</p>
+    </div>
+    
+    <div id="card-counter"></div>
+    
+    <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    
+    <div class="flashcard" onclick="flipCard()">
+        <div class="card" id="card">
+            <div class="front" id="front-text">
+                <div class="card-title">Click to flip</div>
+                <p>Tap the card to see the definition</p>
+            </div>
+            <div class="back" id="back-text"></div>
+        </div>
+    </div>
+    
+    <div class="navigation">
+        <button onclick="prevCard()" id="prev-btn">⬅️ Previous</button>
+        <button onclick="nextCard()" id="next-btn">Next ➡️</button>
+        <button onclick="shuffleCards()">🔀 Shuffle</button>
+    </div>
+
+    <script>
+        // Chapter 9 Friction Flashcards
+        const flashcards = [
+            {
+                front: "What is <strong>Friction</strong>?",
+                back: "Friction is the force acting between two surfaces which are in contact with each other. It is called friction."
+            },
+            {
+                front: "In what direction does <strong>Friction</strong> act?",
+                back: "Friction always acts in the opposite direction to the motion of an object."
+            },
+            {
+                front: "Give an <strong>example of Friction</strong> in action.",
+                back: "A ball rolling on the ground stops on its own after moving some distance. This is due to friction acting between the surface of the ground and the surface of the ball in motion."
+            },
+            {
+                front: "What is the main <strong>cause of Friction</strong>?",
+                back: "Surfaces of all objects have irregularities. Even a smooth surface has minute irregularities. When one object moves over another, these irregularities get interlocked and oppose the motion of the object."
+            },
+            {
+                front: "How does <strong>Friction affect motion</strong>?",
+                back: "This interlocking is known as the force of friction. To move the object over another object, force needs to be applied to overcome this interlocking. The force applied is greater than the force of friction for the object to move."
+            },
+            {
+                front: "Give an <strong>example with a book on a table</strong>.",
+                back: "Both the book and the table have irregularities on their surfaces which get interlocked with each other when a book is placed on a table. The book will move even if the table only when the force applied to push is greater than the force of friction between them."
+            },
+            {
+                front: "How can we <strong>measure the magnitude of Friction</strong>?",
+                back: "The magnitude of friction is measured by a simple device known as a spring balance. A spring balance consists of a coiled spring which gets stretched when a force is applied to it. A pointer moves on a scale to measure the stretching of the spring. When the spring balance pulls the object horizontally on a surface, it gives the magnitude of the force of friction."
+            },
+            {
+                front: "What are the <strong>factors affecting Friction</strong>?",
+                back: "The magnitude of friction depends on: (i) Nature of the two surfaces in contact. (ii) The force with which the two surfaces are pressed together."
+            },
+            {
+                front: "How does the <strong>nature of surfaces</strong> affect Friction?",
+                back: "Rough surface → More irregularities → Strong interlocking → More friction → Less distance covered by the object. Smooth surface → Less irregularities → Not very strong interlocking → Less friction → More distance covered by the object over it."
+            },
+            {
+                front: "How does the <strong>pressing force</strong> affect Friction?",
+                back: "If two surfaces are pressed harder, then strong interlocking occurs and friction is greater. If two surfaces are pressed lightly, then weaker interlocking occurs, and friction is lesser."
+            },
+            {
+                front: "What are the <strong>types of Friction</strong>?",
+                back: "1) Static Friction 2) Sliding Friction 3) Rolling Friction"
+            },
+            {
+                front: "What is <strong>Static Friction</strong>?",
+                back: "It is the friction between two surfaces when an object starts moving from its rest position. Very strong interlocking of contact points. It is the maximum force of friction present between the two surfaces. Force required to overcome friction when an object starts moving from rest position."
+            },
+            {
+                front: "What is <strong>Sliding Friction</strong>?",
+                back: "It is the friction between two surfaces when an object is already in motion and is sliding over another object. Interlocking is not very strong. Sliding friction is less than static friction. Force required to keep an object moving with the same speed."
+            },
+            {
+                front: "What is <strong>Rolling Friction</strong>?",
+                back: "It is the friction between two surfaces when an object is rolling over another surface. Interlocking is very weak. Rolling friction is much less than sliding friction. Force required to retain the rolling motion of an object at any speed."
+            },
+            {
+                front: "What are the <strong>advantages of Friction</strong>?",
+                back: "1) Friction helps us to hold things with our hands like holding a cup. 2) Friction enables us to walk & run. 3) Friction allows moving objects to slow down or stop when desired. 4) Friction helps us to write. 5) Friction produces desired amount of heat (e.g., rubbing palms, matchstick struck against rough surface)."
+            },
+            {
+                front: "What are the <strong>disadvantages of Friction</strong>?",
+                back: "i) Friction causes wear & tears (e.g., soles of shoes & tyres wear out gradually, moving parts of machines wear out). ii) Friction produces undesired amount of heat (e.g., at high speed, friction produces heat at tyres burst on roads). iii) Friction slows down the object when it is not desired."
+            },
+            {
+                front: "How can we <strong>increase Friction</strong>?",
+                back: "Friction can be increased by making the surfaces in contact uneven or rough. Ex: i) Creating grooves or treads on soles of shoes / car tyres. ii) Applying a coarse substance on contact surface (e.g., Kabaddi player rubs soil on hands, gymnast applies to increase grip on bars & beams)."
+            },
+            {
+                front: "How can we <strong>decrease Friction</strong>?",
+                back: "i) Polishing or smoothing the rubbing surface. ii) Applying oil or lubricant on the contact surfaces. iii) Adding an air cushion between 2 rubbing surfaces. iv) Using ball bearings in machines. v) Using wheels to wheelbarrow move objects."
+            },
+            {
+                front: "What are <strong>Lubricants</strong> and how do they reduce Friction?",
+                back: "Lubricants are substances that help to reduce friction between the rubbing surfaces. Ex: oil, grease & graphite. Lubricants form a thin layer between the two rubbing surfaces, thereby smoothing or cushioning the irregularities. As the interlocking does not remain strong, friction gets reduced & the surfaces slide over one another easily."
+            },
+            {
+                front: "What is <strong>Fluid Friction</strong>?",
+                back: "In science, liquids & gases are together called fluids. The force of friction exerted by fluids is called Fluid friction or drag."
+            },
+            {
+                front: "What <strong>factors affect Fluid Friction</strong>?",
+                back: "→ Speed of the object with respect to the fluid (higher speed, more friction). → Shape of the object (more streamlined, less friction). → Size of the object (larger size, more friction). → Nature of fluid (higher thickness, more friction)."
+            },
+            {
+                front: "What is a <strong>Streamlined Shape</strong> and how does it help?",
+                back: "It is a particular shape that is narrower at the ends as compared to the middle. Scientists got the idea from nature (fish & birds moving through water & air). The streamlined shape reduces the drag in the air as well as water. If an object is more streamlined, it is more fuel efficient (consumes less fuel) & has the capacity to travel faster."
+            },
+            {
+                front: "What are the <strong>advantages of Fluid Friction</strong>?",
+                back: "1. Friction with air makes the windmills work. 2. Friction of propeller blades with air propels a small aircraft in air."
+            },
+            {
+                front: "What are the <strong>disadvantages of Fluid Friction</strong>?",
+                back: "1. Speed of the object reduces as fluid friction opposes the motion of the object. 2. Energy of the object is lost in overcoming the fluid friction."
+            }
+        ];
+
+        let currentCard = 0;
+        let isFlipped = false;
+        let shuffledDeck = [...flashcards];
+
+        // Shuffle function
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // Function to update card content
+        function updateCard() {
+            const deck = shuffledDeck;
+            document.getElementById('front-text').innerHTML = deck[currentCard].front;
+            document.getElementById('back-text').innerHTML = deck[currentCard].back;
+            document.getElementById('card-counter').textContent = `Card ${currentCard + 1} of ${deck.length}`;
+            
+            // Update progress bar
+            const progress = ((currentCard + 1) / deck.length) * 100;
+            document.getElementById('progress-fill').style.width = progress + '%';
+            
+            isFlipped = false;
+            document.getElementById('card').classList.remove('flipped');
+            
+            // Update button states
+            document.getElementById('prev-btn').disabled = currentCard === 0;
+            document.getElementById('next-btn').disabled = currentCard === deck.length - 1;
+        }
+
+        // Function to flip card
+        function flipCard() {
+            isFlipped = !isFlipped;
+            document.getElementById('card').classList.toggle('flipped');
+        }
+
+        // Function to go to previous card
+        function prevCard() {
+            if (currentCard > 0) {
+                currentCard--;
+                updateCard();
+            }
+        }
+
+        // Function to go to next card
+        function nextCard() {
+            if (currentCard < shuffledDeck.length - 1) {
+                currentCard++;
+                updateCard();
+            }
+        }
+
+        // Function to shuffle cards
+        function shuffleCards() {
+            shuffledDeck = shuffleArray([...flashcards]);
+            currentCard = 0;
+            updateCard();
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'ArrowLeft') prevCard();
+            if (event.key === 'ArrowRight') nextCard();
+            if (event.key === ' ') {
+                event.preventDefault();
+                flipCard();
+            }
+        });
+
+        // Initialize the first card
+        updateCard();
+    </script>
+</body>
+</html>
